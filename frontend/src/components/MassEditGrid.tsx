@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { commitEdits, getView } from "../api";
 import type { BatchEditItem, ViewRow } from "../types";
-import ColumnFilterMenu from "./ColumnFilterMenu";
+import ColumnFilterMenu, { type ReplacePreview } from "./ColumnFilterMenu";
 import RevisionPrompt from "./RevisionPrompt";
 import AutoTextarea from "./AutoTextarea";
 import { passesStatus, type StatusFilter } from "../specStatus";
@@ -26,6 +26,15 @@ type DisplayItem = { type: "row"; row: ViewRow } | { type: "group-header"; key: 
 
 const META_PREFIX = ["Spec Number", "Customer"];
 const ROW_HEIGHT_ESTIMATE = 30;
+
+// The columns `buildColumnIndex` deliberately refuses to index, and so the
+// columns no write can address. Spec Number and Customer are read out of
+// the page header, File Path is where the document lives, and Variant and
+// Material Type are the view's own routing hints -- none of them is a cell
+// in the section's table. The fill handle already can't touch them (there
+// is no ColumnRef to resolve); this is the same rule stated up front, so
+// the replace box never appears over a column it could not write.
+const NON_WRITABLE_COLUMNS = new Set([...META_PREFIX, "File Path", "Variant", "Material Type"]);
 
 // Path relative to the vault root, so two same-named specs in different
 // customer folders read differently in the File Path column. The stored
@@ -431,6 +440,14 @@ export default function MassEditGrid({ section, refreshToken, who, status, exclu
     return Array.from(set).sort((a, b) => compareValues(a, b));
   }, [rowsPassingAllBut, openFilterColumn, columnIndex]);
 
+  // The rows the open menu is choosing among, and so the only rows a
+  // CHANGE TO from that menu can reach. Same set the value list is built
+  // from, held once rather than rebuilt on every keystroke in the box.
+  const replaceCandidates = useMemo(
+    () => (openFilterColumn ? rowsPassingAllBut(openFilterColumn) : []),
+    [rowsPassingAllBut, openFilterColumn],
+  );
+
   const virtualizer = useVirtualizer({
     count: displayItems.length,
     getScrollElement: () => scrollRef.current,
@@ -451,63 +468,153 @@ export default function MassEditGrid({ section, refreshToken, who, status, exclu
     return `${rowKey(row)}:${column}`;
   }
 
+  /** The write address for one cell, in the spelling that spec's table uses. */
+  function buildEdit(row: ViewRow, ref: ColumnRef, value: string): BatchEditItem {
+    const source = row._source;
+    return source.kind === "record"
+      ? {
+          path: row["File Path"] as string,
+          section: source.section,
+          kind: "record",
+          row: source.row,
+          col: ref.index,
+          value,
+          table_index: source.table_index,
+        }
+      : {
+          path: row["File Path"] as string,
+          section: source.section,
+          kind: "field",
+          // A FIELDS table is addressed by its own label text, so send the
+          // spelling this spec uses, not the heading the grid displays.
+          label: ref.label,
+          value,
+          table_index: source.table_index,
+        };
+  }
+
   /**
-   * Hold one cell's new value. Nothing is written -- staged edits travel to
-   * the documents only when the revision describing them is saved with them.
+   * Hold a batch of cells' new values. Nothing is written -- staged edits
+   * travel to the documents only when the revision describing them is saved
+   * with them.
+   *
+   * One state update for the whole batch, not one per cell. `setDrafts`
+   * copies the map it is handed, so staging n cells one at a time copies a
+   * growing map n times; a fill down a long column, or a replace across a
+   * division's worth of rows, spent that quadratic cost with the browser
+   * locked. Typing one cell is just a batch of one.
    */
+  function stageMany(entries: { row: ViewRow; column: string; value: string }[]) {
+    if (entries.length === 0) return;
+    setDrafts((prev) => {
+      const next = new Map(prev);
+      for (const { row, column, value } of entries) {
+        const ref = refFor(columnIndex, row, column);
+        if (!ref) continue;
+        const key = draftKey(row, column);
+        const original = cellText(row, column, columnIndex);
+        if (value === original) next.delete(key);
+        else next.set(key, { edit: buildEdit(row, ref, value), original });
+      }
+      return next;
+    });
+  }
+
+  /** One cell, typed into the grid. */
   function stageEdit(row: ViewRow, column: string, value: string) {
     const key = draftKey(row, column);
-    const ref = refFor(columnIndex, row, column);
-    const source = row._source;
-    if (!ref) {
+    if (!refFor(columnIndex, row, column)) {
       setFailedCells((prev) =>
-        new Map(prev).set(key, `This spec's ${source.section} table has no "${column}" column`),
+        new Map(prev).set(key, `This spec's ${row._source.section} table has no "${column}" column`),
       );
       return;
     }
     clearFailure(key);
-    const original = cellText(row, column, columnIndex);
-    const edit: BatchEditItem =
-      source.kind === "record"
-        ? {
-            path: row["File Path"] as string,
-            section: source.section,
-            kind: "record",
-            row: source.row,
-            col: ref.index,
-            value,
-            table_index: source.table_index,
-          }
-        : {
-            path: row["File Path"] as string,
-            section: source.section,
-            kind: "field",
-            // A FIELDS table is addressed by its own label text, so send the
-            // spelling this spec uses, not the heading the grid displays.
-            label: ref.label,
-            value,
-            table_index: source.table_index,
-          };
-    setDrafts((prev) => {
-      const next = new Map(prev);
-      if (value === original) next.delete(key);
-      else next.set(key, { edit, original });
-      return next;
-    });
+    stageMany([{ row, column, value }]);
   }
 
   /** Fill-handle drag: stages the same value down a column, still unwritten. */
   function stageFill(drag: DragState) {
     const lo = Math.min(drag.startIndex, drag.currentIndex);
     const hi = Math.max(drag.startIndex, drag.currentIndex);
-    for (const row of sortedRows.slice(lo, hi + 1)) {
-      if (rowKey(row) === drag.sourceKey) continue;
-      // Skipped rather than guessed at: a spec whose table has no such
-      // column simply isn't part of this fill.
-      if (!refFor(columnIndex, row, drag.column)) continue;
-      if (!hasCell(row, drag.column, columnIndex)) continue;
-      stageEdit(row, drag.column, drag.sourceValue);
+    stageMany(
+      sortedRows
+        .slice(lo, hi + 1)
+        // Skipped rather than guessed at: a spec whose table has no such
+        // column simply isn't part of this fill.
+        .filter(
+          (row) =>
+            rowKey(row) !== drag.sourceKey &&
+            refFor(columnIndex, row, drag.column) != null &&
+            hasCell(row, drag.column, columnIndex),
+        )
+        .map((row) => ({ row, column: drag.column, value: drag.sourceValue })),
+    );
+  }
+
+  /**
+   * Which cells a CHANGE TO would rewrite, and which it would leave alone.
+   *
+   * The candidate set is `rowsPassingAllBut(column)` -- the same rows the
+   * open menu lists its values from. Every other column's filter and the
+   * Active/Inactive scope have already been applied to it, so a row the
+   * grid is not showing cannot be reached from the menu, whatever is ticked
+   * in it. Grouping is not a filter and is deliberately not consulted: a
+   * collapsed group is still part of the selection, and the count below the
+   * box says how many rows that is before anything is staged.
+   */
+  function planReplace(column: string, values: string[], newValue: string) {
+    const wanted = new Set(values);
+    const targets: ViewRow[] = [];
+    const specs = new Set<string>();
+    let matched = 0;
+    let skipped = 0;
+    let unchanged = 0;
+    for (const row of replaceCandidates) {
+      // Matched on what the document currently holds, exactly as the
+      // filters themselves match -- not on a value staged over it.
+      const current = cellText(row, column, columnIndex);
+      if (!wanted.has(current)) continue;
+      matched += 1;
+      // A spec whose table has no such column, or whose row is too short to
+      // reach it, has nothing to write to. Skipped and counted, never
+      // guessed at.
+      if (!refFor(columnIndex, row, column) || !hasCell(row, column, columnIndex)) {
+        skipped += 1;
+        continue;
+      }
+      if (current === newValue) {
+        unchanged += 1;
+        continue;
+      }
+      targets.push(row);
+      specs.add(row["File Path"] as string);
     }
+    return { targets, matched, skipped, unchanged, specs: specs.size };
+  }
+
+  function previewReplace(column: string, values: string[], newValue: string): ReplacePreview {
+    const plan = planReplace(column, values, newValue);
+    return {
+      matched: plan.matched,
+      cells: plan.targets.length,
+      specs: plan.specs,
+      skipped: plan.skipped,
+      unchanged: plan.unchanged,
+    };
+  }
+
+  function applyReplace(column: string, values: string[], newValue: string) {
+    const plan = planReplace(column, values, newValue);
+    setOpenFilterColumn(null);
+    if (plan.targets.length === 0) return;
+    stageMany(plan.targets.map((row) => ({ row, column, value: newValue })));
+    // Keep the work on screen. Until the save lands the documents still
+    // hold the old values and only the old selection would match them;
+    // afterwards they hold the new one and only that would. Allowing both
+    // is what stops the rows this just edited vanishing at one end or the
+    // other, with nobody able to check what happened to them.
+    setFilters((prev) => ({ ...prev, [column]: new Set([...values, newValue]) }));
   }
 
   function cancelEditing() {
@@ -748,6 +855,18 @@ export default function MassEditGrid({ section, refreshToken, who, status, exclu
                       distinctValues={distinctValuesForOpenColumn}
                       selected={filters[col] ?? null}
                       formatLabel={(v) => displayLabel(col, v)}
+                      replace={
+                        editable && !readonlyColumns.includes(col) && !NON_WRITABLE_COLUMNS.has(col)
+                          ? {
+                              column: col,
+                              locked: editing
+                                ? null
+                                : "Press Edit, above the grid, to change these values.",
+                              preview: (values, newValue) => previewReplace(col, values, newValue),
+                              onReplace: (values, newValue) => applyReplace(col, values, newValue),
+                            }
+                          : undefined
+                      }
                       onApply={(sel) =>
                         setFilters((prev) => {
                           const next = { ...prev };

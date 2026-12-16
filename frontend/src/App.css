@@ -1202,6 +1202,78 @@ table.records-table.detail-table td {
   cursor: not-allowed;
 }
 
+/* --- Filter menu: CHANGE TO (mass replace over the current selection) --- */
+
+/* The replace box costs about 80px, so a menu carrying one opens taller
+   rather than squeezing the value list down to three rows. Still
+   drag-resizable from the corner either way. */
+.filter-menu.has-replace {
+  height: 400px;
+}
+
+.filter-menu-replace {
+  flex: 0 0 auto;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.filter-menu-replace-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.filter-menu-replace-label {
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.filter-menu-replace-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.filter-menu-replace-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Says how many cells and how many specs before anything is staged, and
+   keeps a fixed two lines so the button doesn't jump as you type. */
+.filter-menu-replace-note {
+  min-height: 26px;
+  margin: 4px 0;
+  font-size: 10px;
+  line-height: 1.3;
+  color: var(--text-muted);
+}
+
+.filter-menu-replace-btn {
+  width: 100%;
+  padding: 5px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--accent);
+  color: white;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.filter-menu-replace-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* A column another spec has but this one's table doesn't. Rendered as an
    inert gap so it reads as "not applicable here" rather than as an empty
    cell waiting to be filled in -- typing into one could never be saved. */

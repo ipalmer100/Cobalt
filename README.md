@@ -74,6 +74,11 @@ Publishing a release is [`RELEASING.md`](RELEASING.md).
   Materials across the library, Slitting Information across the library —
   sortable, filterable per column, and editable in place. Edits write
   straight back into the Word files.
+- **Cleans up a value across the library in one go.** Filter a column to
+  the four ways one supplier's name got typed, type the right one into
+  **CHANGE TO**, and only those rows change. The box counts the cells and
+  the specs before it does anything, and nothing reaches a document until
+  you save a revision describing it.
 - **Spec Detail**: one spec, every section, exactly as the document has
   it, editable field by field.
 - **Finds the specs you mean.** Search by spec number, customer, file name
@@ -213,6 +218,26 @@ you can see that nothing has gone missing, it has only moved.
 blank template. Duplicating carries the data tables over as a starting
 point and resets Spec #, Customer and Revision History. A spec number
 already used in the open folder is refused, naming the spec that holds it.
+
+### Changing one value everywhere it appears
+
+Four spellings of "Polyplex" in a Supplier column is a day's work with a
+fill handle. In Mass Edit, press **Edit**, open that column's filter, and
+narrow it the way you normally would — type `polyplex`, or tick the
+spellings you mean. Then type the right spelling into **CHANGE TO** and
+press the button.
+
+It changes the rows that filter is showing and nothing else. "Showing"
+means every other column's filter and the Active/Inactive toggles have
+already been applied: a spec hidden behind a customer filter, or filed
+under an *Inactive* folder, cannot be reached from that box however the
+menu is ticked. The button names the number of cells and the note under it
+the number of specs, both before you press it, and a spec whose own table
+has no such column is reported as skipped rather than quietly half-done.
+
+Nothing is written yet. The change lands in the grid as unsaved edits, the
+same as typing into cells, and reaches the documents only when you press
+Save and describe the revision — so **Cancel** still undoes all of it.
 
 **Your name**, top right, is attached to every write for the audit log.
 There is no login — it is a per-browser display name, not authentication.
