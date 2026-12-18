@@ -95,6 +95,92 @@ def test_the_no_exe_launcher_points_at_the_same_entry_point():
     assert "stopgap" in launcher.lower()
 
 
+def test_the_no_exe_launcher_notices_a_stale_interface():
+    """The launcher updates nothing -- it starts what is already there.
+
+    That is fine for the backend, which is installed editable and so is
+    read from the source tree every time. It is not fine for the frontend:
+    `frontend/dist` is a build artifact, so a git pull rewrites the
+    TypeScript and leaves the built screen untouched. The halves drift
+    apart with nothing to show for it, and the symptom is a feature that
+    is "missing" because only the half you cannot see got updated.
+
+    So existence is not a sufficient check; freshness is. Compared against
+    the files a build actually reads, not against the repo as a whole --
+    a backend-only pull must not cry wolf.
+    """
+    launcher = (PACKAGING / "run_cobalt.bat").read_text()
+    assert "LastWriteTimeUtc" in launcher, "the launcher only checks that dist exists"
+    for watched in ("frontend\\src", "frontend\\package.json", "frontend\\dist\\index.html"):
+        assert watched in launcher, f"{watched} is not part of the freshness check"
+    assert "backend" not in launcher.split(":frontend_is_stale")[-1], (
+        "backend files must not feed the check -- they update themselves"
+    )
+
+    # Warn and carry on. A launcher whose whole reason to exist is a
+    # machine that will not run the exe must not refuse to start over a
+    # timestamp, so every outcome rejoins the success path.
+    tail = launcher.split(":stale_frontend")[-1]
+    for outcome in (":rebuild_failed", ":no_npm"):
+        assert outcome in tail
+    assert tail.count("goto :frontend_ok") >= 3, "a branch here can strand the user"
+    assert "exit /b 1" not in tail, "a stale interface is a warning, not a refusal"
+
+
+def test_the_powershell_the_launcher_embeds_survives_cmds_line_joining():
+    """`^` continuations and quoting are where embedded PowerShell dies,
+    and the failure is silent: cmd hands PowerShell something unbalanced,
+    PowerShell exits non-zero, and a non-zero exit here reads as "stale".
+    Rebuilt the way cmd builds it and checked it still closes its own
+    brackets."""
+    import re
+
+    lines = (PACKAGING / "run_cobalt.bat").read_text().splitlines()
+    joined, buffer = [], ""
+    for line in lines:
+        if line.rstrip().endswith("^"):
+            buffer += line.rstrip()[:-1]
+        else:
+            joined.append(buffer + line)
+            buffer = ""
+    assert buffer == "", "a trailing ^ continuation runs off the end of the file"
+
+    command = next(
+        line.split("-Command", 1)[1]
+        for line in joined
+        if line.strip().startswith("powershell") and "LastWriteTimeUtc" in line
+    )
+
+    # Every continued fragment has to be a closed quoted token of its own.
+    # Counting brackets alone cannot see a lost quote: the regex below just
+    # re-pairs around the gap and the result still balances, while a
+    # fragment has silently gone missing from what PowerShell runs.
+    raw = next(
+        index
+        for index, line in enumerate(lines)
+        if line.strip().startswith("powershell") and "-Command" in line
+    )
+    fragment = raw + 1
+    while True:
+        text = lines[fragment].strip()
+        continued = text.endswith("^")
+        token = text[:-1].strip() if continued else text
+        assert token.startswith('"') and token.endswith('"'), (
+            f"run_cobalt.bat:{fragment + 1} is not a closed quoted token: {token!r}"
+        )
+        if not continued:
+            break
+        fragment += 1
+
+    script = " ".join(re.findall(r'"([^"]*)"', command))
+    assert script.count("{") == script.count("}"), script
+    assert script.count("(") == script.count(")"), script
+    assert script.count("'") % 2 == 0, script
+    # A % here would be eaten as a cmd variable expansion before
+    # PowerShell ever saw it.
+    assert "%" not in command, "cmd would expand this before PowerShell ran"
+
+
 # --- The Windows batch scripts -------------------------------------------
 # None of these can be executed on this platform, and a broken one costs
 # whoever runs it an afternoon. These check the two things that actually go
