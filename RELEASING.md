@@ -79,8 +79,11 @@ updated on every release, in every email that already went out.
    starting point at the bottom of this page.
 6. **Publish release**.
 
-Uploading 57 MB takes a minute or two. Wait for the attachment to finish
-before publishing, or the release goes out with a missing file.
+Wait for both attachments to finish before publishing, or the release goes
+out with a missing file. The zip is large — around 60 MB on its own, but
+several hundred MB if the build found a LibreOffice to bundle, which is
+most of what you are waiting for. The limit for a release asset is 2 GB,
+so there is room either way.
 
 ### The links this gives you
 
@@ -99,6 +102,48 @@ the release as well as living in the repo.)
 
 Re-attach both files on every subsequent release, or the `latest` links
 start pointing at a release that does not have them.
+
+---
+
+## Putting a new build on a release that already exists
+
+Rebuilding does not publish anything. Until the release asset is replaced,
+`install_cobalt.bat` still fetches the old build, and so does everyone who
+runs it. This is the step that makes a rebuild reach other people.
+
+**GitHub has no "replace this file".** Uploading a second asset under a
+name the release already uses is rejected outright, so the old one has to
+go first:
+
+1. **Releases** → the release → **Edit** (the pencil, top right).
+2. Under the attachments, click the **×** beside `Cobalt-windows.zip`.
+3. Drag the new `packaging\dist\Cobalt-windows.zip` into the box.
+4. Wait for the upload bar to reach 100%.
+5. **Update release**.
+
+Three things to get right:
+
+- **Drag it from `packaging\dist\`**, not from a copy in Downloads. If the
+  folder already holds one, Windows names the second `Cobalt-windows
+  (1).zip`, and GitHub takes the asset name from the file — which silently
+  breaks the `latest/download/Cobalt-windows.zip` link that the installer
+  depends on. The name has to come out the other side spelled exactly as
+  it went in.
+- **Leave `install_cobalt.bat` alone** unless it actually changed. It is
+  versioned in the repo, so `git log -- install_cobalt.bat` since the
+  release date answers that in one line. Re-uploading it for no reason
+  only risks the name.
+- Between the delete and the end of the upload, the `latest` link 404s.
+  For a handful of plants that is nothing; if a rollout is live, cut a new
+  release instead so the old one keeps serving until the new one is
+  published.
+
+If `gh` is installed on the build machine, the same thing is one command,
+and it does the delete for you:
+
+```
+gh release upload beta packaging\dist\Cobalt-windows.zip --clobber
+```
 
 ---
 
