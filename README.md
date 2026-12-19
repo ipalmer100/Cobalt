@@ -207,12 +207,17 @@ Five tabs across the top, and a sidebar listing every spec in the folder.
 | **Revision Check** | Specs whose header Revision # and Revision History disagree. Report only. |
 | **Exceptions** | Tables whose heading Cobalt would not guess a section for, waiting for someone to allocate them. |
 
-In the sidebar: a search box (spec number, customer, file name or folder),
-and — each appearing only when the folder actually holds more than one of
-the thing it filters — a customer dropdown, a Category control, and the
-Active/Inactive toggles. The filters apply everywhere: a spec hidden in
-the list is hidden in Mass Edit too, and each control shows its count, so
-you can see that nothing has gone missing, it has only moved.
+The sidebar is one navigator: a search box over spec number, customer,
+file name and folder, then a row each for **Customer**, **Category** and
+**Status**. Every row works the same way and shows what it is currently
+set to, so the state of the filter can be read without opening anything,
+and one **Clear** resets all of them. Each row appears only when the
+folder holds more than one of the thing it filters — a control that
+cannot change anything is noise.
+
+Every choice carries its count, and one line underneath says how many
+specs are left of how many there are. The filters apply everywhere: a
+spec hidden in the list is hidden in Mass Edit too.
 
 **+ New Spec** creates one, by duplicating an existing spec or from the
 blank template. Duplicating carries the data tables over as a starting

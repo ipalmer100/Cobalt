@@ -486,23 +486,6 @@ table.records-table.editable textarea.cell-editor:focus {
   font-size: 12px;
 }
 
-.filter-menu-actions {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 6px;
-}
-
-.filter-menu-actions button {
-  flex: 1;
-  padding: 3px 6px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg);
-  color: var(--text);
-  cursor: pointer;
-  font-size: 11px;
-}
-
 .filter-menu-list {
   /* Takes the slack when the menu is resized, and is the only part that
      scrolls, so the search box and Apply stay put. */
@@ -639,30 +622,6 @@ td.fill-preview {
   text-align: right;
 }
 
-.revision-form {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.revision-form input {
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--text);
-}
-
-.revision-form button {
-  padding: 6px 12px;
-  border-radius: 6px;
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: white;
-  cursor: pointer;
-}
-
 .warnings {
   background: rgba(230, 126, 34, 0.12);
   border: 1px solid rgba(230, 126, 34, 0.4);
@@ -696,19 +655,30 @@ td.fill-preview {
   color: var(--text-muted);
 }
 
+/* An action, not a destination. It used to carry an accent-coloured
+   dashed border and eight pixels of padding, which gave a secondary
+   control more visual weight than the navigator above it -- the dashes
+   say "add" on their own, so the colour can wait until the pointer is on
+   it. */
 .new-spec-button {
-  margin: 8px;
-  padding: 8px;
-  border: 1px dashed var(--accent);
-  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: 0 10px 10px;
+  padding: 6px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 7px;
   background: transparent;
   color: var(--accent);
-  cursor: pointer;
+  font-size: 12px;
   font-weight: 500;
+  cursor: pointer;
 }
 
 .new-spec-button:hover {
   background: var(--bg-hover);
+  border-color: var(--accent);
 }
 
 
@@ -1083,28 +1053,6 @@ button.secondary:disabled {
 
 .sidebar-item.selected .sidebar-item-folder {
   color: rgba(255, 255, 255, 0.75);
-}
-
-/* --- Sidebar search --- */
-
-.sidebar-search {
-  margin: 8px 10px 4px;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg);
-  color: var(--text);
-  font-size: 12px;
-}
-
-.sidebar-search:focus {
-  outline: 1px solid var(--accent);
-}
-
-.sidebar-search-count {
-  padding: 0 12px 4px;
-  font-size: 10px;
-  color: var(--text-muted);
 }
 
 /* --- Editable Spec Detail --- */
@@ -1638,47 +1586,6 @@ textarea.detail-editor.dirty {
   color: var(--error);
 }
 
-/* Active / Inactive, read from the folder a spec is filed under. */
-.sidebar-status-filter {
-  display: flex;
-  gap: 6px;
-  padding: 8px 10px 0;
-}
-
-.status-toggle {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 5px 6px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-/* An "off" toggle has to read as off at a glance, since the consequence is
-   specs missing from the list. */
-.status-toggle.on {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: white;
-}
-
-.status-toggle:not(.on) {
-  opacity: 0.6;
-  text-decoration: line-through;
-}
-
-.status-count {
-  font-variant-numeric: tabular-nums;
-  opacity: 0.75;
-}
-
 /* The escape hatch for headings only a few specs carry -- usually a
    mis-read header row, occasionally a real column one plant uses. */
 .grid-rare-columns {
@@ -1730,82 +1637,6 @@ textarea.detail-editor.dirty {
   --category-blown-film: #5ecfc4;
   --category-blown-film-solid: #12786f;
   --category-blown-film-soft: rgba(94, 207, 196, 0.14);
-}
-
-.sidebar-category {
-  padding: 10px 10px 0;
-}
-
-.sidebar-filter-label {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  margin-bottom: 5px;
-}
-
-/* One control, not three buttons: the shared border and the single
-   1px gap between segments are what make it read as "pick one of these". */
-.category-segmented {
-  display: flex;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  overflow: hidden;
-  background: var(--border);
-  gap: 1px;
-}
-
-.category-option {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  padding: 5px 4px;
-  border: none;
-  background: var(--bg);
-  color: var(--text-muted);
-  font-size: 11px;
-  line-height: 1.25;
-  cursor: pointer;
-}
-
-.category-option:hover:not(.selected) {
-  background: var(--bg-hover);
-  color: var(--text);
-}
-
-.category-option-name {
-  font-weight: 600;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.category-option-count {
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.8;
-}
-
-.category-option.selected {
-  background: var(--accent);
-  color: #fff;
-}
-
-/* Selecting Blown Film shows its own colour rather than the app accent, so
-   the control itself says which kind of spec is on screen. */
-.category-option.selected.category-blown-film {
-  background: var(--category-blown-film-solid);
-}
-
-.category-note {
-  margin-top: 5px;
-  font-size: 10px;
-  color: var(--category-blown-film);
 }
 
 /* The chip that marks an individual spec, in the sidebar and in the spec
@@ -2064,18 +1895,354 @@ textarea.detail-editor.dirty {
   opacity: 1;
 }
 
-/* Customer filter, directly under the search box. A dropdown rather than
-   more toggles: there are hundreds of customers, not two, and people come
-   to this knowing which one they want. */
-.sidebar-customer {
-  margin: 8px 10px 0;
-  padding: 6px 8px;
+
+/* ---------------------------------------------------------------------
+   The spec navigator
+
+   One object that answers one question: which specs am I looking at? It
+   replaced a search box, a native select, a segmented control and a pair
+   of toggles stacked down the sidebar -- four idioms for one job, each
+   with its own interaction rules and its own way of showing a count,
+   together taking more than half the height of the panel before a single
+   spec was visible.
+
+   The rules here follow from that:
+   - one shape, repeated, for every facet, so learning the first row
+     teaches all of them;
+   - the row carries its own current value, so the filter can be read
+     without being opened;
+   - per-option counts live where the choice is made, and one summary
+     count lives where the result is checked;
+   - nothing appears and disappears as you type, because a sidebar that
+     reflows under the cursor is a sidebar you cannot aim at.
+   ------------------------------------------------------------------ */
+
+.navigator {
+  /* The menus anchor to the card, not to their own row -- see .facet-menu. */
+  position: relative;
+  margin: 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 8px;
+  background: var(--bg);
+  /* No overflow:hidden -- the facet menus open past the bottom edge. */
+}
+
+/* --- Search --- */
+
+.navigator-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.navigator-search-icon {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  color: var(--text-muted);
+}
+
+.sidebar-search {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font-size: 12px;
+}
+
+.sidebar-search:focus {
+  outline: none;
+}
+
+/* The whole row takes the focus ring, not the bare input: the input has no
+   border of its own, so a ring on it alone would float unattached. */
+.navigator-search:focus-within {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  border-radius: 7px 7px 0 0;
+}
+
+.navigator-search-clear {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.navigator-search-clear:hover {
+  color: var(--text);
+}
+
+/* --- One facet row --- */
+
+.facet {
+  border-bottom: 1px solid var(--border);
+}
+
+.facet-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px 7px 10px;
+  border: none;
+  background: none;
+  color: var(--text);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.facet-row:hover {
+  background: var(--bg-hover);
+}
+
+.facet-row:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* The facet's name never changes, so it is the quiet half of the row and
+   the value is the half that is read. */
+.facet-name {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.facet-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--text-muted);
+}
+
+/* A facet that is doing something has to look different from one that is
+   not, or "why can I only see 300 specs" has no answer on screen. */
+.facet-row.set .facet-value {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.facet-chevron {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  color: var(--text-muted);
+  transition: transform 120ms ease;
+}
+
+.facet-row.open {
+  background: var(--bg-hover);
+}
+
+.facet-row.open .facet-chevron {
+  transform: rotate(180deg);
+}
+
+/* --- The menu a facet opens --- */
+
+/* Anchored to the bottom of the card rather than to the row that opened
+   it. Under the row, a menu covered the facets below it: the rows were
+   unreachable while it was open, and on a facet with no search box the
+   click landed on an *option* of the open menu instead -- aiming at
+   Status and silently picking a customer. Dropping below the card leaves
+   all three rows visible and clickable, and the open row stays lit, so
+   which list this is remains obvious. */
+.facet-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: -1px;
+  right: -1px;
+  z-index: 30;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+
+.facet-search {
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-bottom: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
   font-size: 12px;
-  /* The names are long and the sidebar is narrow; let the control size to
-     the column and truncate rather than widening it. */
-  max-width: calc(100% - 20px);
+}
+
+.facet-search:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.facet-options {
+  max-height: 264px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.facet-options:focus {
+  outline: none;
+}
+
+.facet-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+/* Keyboard and mouse share one highlight, so arrowing down and hovering
+   mean the same thing and only one row is ever lit. */
+.facet-option.cursor {
+  background: var(--bg-hover);
+}
+
+.facet-option.chosen {
+  font-weight: 600;
+}
+
+.facet-option.chosen::before {
+  content: "✓";
+  color: var(--accent);
+  font-size: 11px;
+  margin-left: -2px;
+}
+
+/* Keeps the labels of unchosen options on the same left edge as chosen
+   ones, so the column does not jog as the selection moves. */
+.facet-option:not(.chosen)::before {
+  content: "";
+  width: 11px;
+  margin-left: -2px;
+}
+
+.facet-option-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.facet-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.facet-option-hint {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: normal;
+}
+
+.facet-option-count {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.facet-empty {
+  padding: 10px 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Blown Film keeps its colour wherever it appears -- here, and on the chip
+   that marks a row in the list. */
+.facet-option.category-blown-film .facet-option-label,
+.facet-row.set.category-blown-film .facet-value {
+  color: var(--category-blown-film);
+}
+
+/* --- The one authoritative count --- */
+
+.navigator-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.navigator-count strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.navigator-clear {
+  padding: 1px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.navigator-clear:hover {
+  border-color: var(--border);
+  background: var(--bg-hover);
+}
+
+/* ---------------------------------------------------------------------
+   Two things that apply to the whole interface
+   ------------------------------------------------------------------ */
+
+/* Keyboard focus was visible in exactly one place in this stylesheet, so
+   tabbing through the app meant losing track of where you were -- most
+   controls here are buttons, and a button with no focus ring is invisible
+   to anyone not using a mouse.
+
+   `:where()` keeps this at zero specificity, so it is a floor rather than
+   an override: any component that styles its own focus still wins, and
+   this catches everything that does not. `:focus-visible`, not `:focus`,
+   so a clicked button does not keep a ring the mouse user never asked
+   for. */
+:where(a, button, input, select, textarea, summary, [tabindex], [role="option"]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 3px;
+}
+
+/* Someone who has asked their system to reduce motion has usually asked
+   for a reason -- vestibular disorders, migraine. Nothing here animates
+   to convey meaning, so there is nothing to lose by honouring it. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

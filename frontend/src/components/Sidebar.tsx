@@ -3,6 +3,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import type { SpecCategory, VaultEntry } from "../types";
 import { isInactive, type StatusFilter } from "../specStatus";
 import { CATEGORY_LABELS, isMassEditable, type CategoryFilter } from "../specCategory";
+import FacetSelect, { type FacetOption } from "./FacetSelect";
 
 interface Props {
   root: string;
@@ -24,6 +25,27 @@ const ROW_HEIGHT_ESTIMATE = 52;
 const CONVERTING_MESSAGE = "Converting to .docx…";
 
 const MAX_STATUS_LENGTH = 60;
+
+/**
+ * Active/Inactive used to be two independent toggles, which is four states
+ * for a question that has three answers -- and the fourth, both off, is an
+ * empty list with nothing on screen to say why. One of three choices
+ * cannot express it, so it cannot be reached. The stored shape is
+ * unchanged, because it is what Mass Edit reads.
+ */
+type StatusChoice = "" | "active" | "inactive";
+
+function statusChoice(status: StatusFilter): StatusChoice {
+  if (status.showActive && !status.showInactive) return "active";
+  if (!status.showActive && status.showInactive) return "inactive";
+  return "";
+}
+
+function statusFilterFor(choice: string): StatusFilter {
+  if (choice === "active") return { showActive: true, showInactive: false };
+  if (choice === "inactive") return { showActive: false, showInactive: true };
+  return { showActive: true, showInactive: true };
+}
 
 function truncate(text: string): string {
   return text.length > MAX_STATUS_LENGTH ? text.slice(0, MAX_STATUS_LENGTH - 1) + "…" : text;
@@ -136,6 +158,58 @@ export default function Sidebar({
   }, [sorted, query, root, showActive, showInactive, category, activeCustomer]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // Each facet's choices, with how many specs each holds. The count is what
+  // makes a filter safe to pick: it is visible before you commit to it, so
+  // narrowing to nothing is a decision rather than a surprise.
+  const customerOptions = useMemo<FacetOption[]>(
+    () => [
+      { value: "", label: "All customers", count: sorted.length },
+      ...customers.map(([name, count]) => ({ value: name, label: name, count })),
+    ],
+    [customers, sorted.length],
+  );
+
+  const categoryOptions = useMemo<FacetOption[]>(
+    () => [
+      { value: "", label: "All categories", count: sorted.length },
+      ...categories.map((name) => ({
+        value: name,
+        label: CATEGORY_LABELS[name],
+        count: categoryCounts.get(name),
+        // Said where the choice is made rather than in a note underneath
+        // it, which is the moment it is worth knowing.
+        hint: isMassEditable(name) ? undefined : "Spec Detail only — not in Mass Edit",
+        tone: `category-${name}`,
+      })),
+    ],
+    [categories, categoryCounts, sorted.length],
+  );
+
+  const statusOptions = useMemo<FacetOption[]>(
+    () => [
+      { value: "", label: "Any status", count: sorted.length },
+      { value: "active", label: "Active only", count: sorted.length - inactiveCount },
+      {
+        value: "inactive",
+        label: "Inactive only",
+        count: inactiveCount,
+        hint: "Filed under an Inactive or Obsolete folder",
+      },
+    ],
+    [sorted.length, inactiveCount],
+  );
+
+  const chosenStatus = statusChoice(status);
+  const filtering =
+    query.trim() !== "" || activeCustomer !== "" || category !== "all" || chosenStatus !== "";
+
+  function clearFilters() {
+    setQuery("");
+    setCustomer("");
+    onCategoryChange("all");
+    onStatusChange({ showActive: true, showInactive: true });
+  }
+
   const virtualizer = useVirtualizer({
     count: filtered.length,
     getScrollElement: () => scrollRef.current,
@@ -153,87 +227,93 @@ export default function Sidebar({
           Change
         </button>
       </div>
-      <input
-        className="sidebar-search"
-        placeholder="Search spec # or customer…"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
-      {customers.length > 1 && (
-        <select
-          className="sidebar-customer"
-          value={activeCustomer}
-          onChange={(e) => setCustomer(e.target.value)}
-          title="Show only one customer's specs"
-        >
-          <option value="">All customers ({sorted.length})</option>
-          {customers.map(([name, count]) => (
-            <option key={name} value={name}>
-              {name} ({count})
-            </option>
-          ))}
-        </select>
-      )}
-      {categories.length > 1 && (
-        <div className="sidebar-category">
-          <div className="sidebar-filter-label">Category</div>
-          <div className="category-segmented" role="group" aria-label="Spec category">
+      {/* One object, not four controls stacked on top of each other: a
+          search box, a row per facet, and one line saying what is left.
+          Each row reads as a sentence and carries its own current value,
+          so the state of the filter is readable without opening anything
+          -- and there is one way to change any of it, learned once. */}
+      <div className="navigator" role="search">
+        <div className="navigator-search">
+          <svg className="navigator-search-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+          <input
+            className="sidebar-search"
+            placeholder="Search spec #, customer, file…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search specs"
+          />
+          {query !== "" && (
             <button
-              className={`category-option ${category === "all" ? "selected" : ""}`}
-              onClick={() => onCategoryChange("all")}
-              aria-pressed={category === "all"}
-              title="Every spec in the vault"
+              type="button"
+              className="navigator-search-clear"
+              onClick={() => setQuery("")}
+              aria-label="Clear search"
+              title="Clear search"
             >
-              <span className="category-option-name">All</span>
-              <span className="category-option-count">{sorted.length}</span>
+              ×
             </button>
-            {categories.map((name) => (
-              <button
-                key={name}
-                className={`category-option ${category === name ? "selected" : ""} category-${name}`}
-                onClick={() => onCategoryChange(name)}
-                aria-pressed={category === name}
-                title={
-                  isMassEditable(name)
-                    ? `${CATEGORY_LABELS[name]} specs — Spec Detail and Mass Edit`
-                    : `${CATEGORY_LABELS[name]} specs — Spec Detail only, not covered by Mass Edit`
-                }
-              >
-                <span className="category-option-name">{CATEGORY_LABELS[name]}</span>
-                <span className="category-option-count">{categoryCounts.get(name)}</span>
-              </button>
-            ))}
-          </div>
-          {!isMassEditable(category === "all" ? "standard" : category) && (
-            <div className="category-note">Spec Detail only — no mass editing</div>
           )}
         </div>
-      )}
-      {inactiveCount > 0 && (
-        <div className="sidebar-status-filter">
-          <button
-            className={`status-toggle ${showActive ? "on" : ""}`}
-            onClick={() => onStatusChange({ showActive: !showActive, showInactive })}
-            title="Specs still in use — applies to Mass Edit too"
-          >
-            Active <span className="status-count">{sorted.length - inactiveCount}</span>
-          </button>
-          <button
-            className={`status-toggle ${showInactive ? "on" : ""}`}
-            onClick={() => onStatusChange({ showActive, showInactive: !showInactive })}
-            title="Specs filed under an Inactive or Obsolete folder — applies to Mass Edit too"
-          >
-            Inactive <span className="status-count">{inactiveCount}</span>
-          </button>
+
+        {/* A facet that cannot change anything is noise in a narrow
+            sidebar, so each appears only once the vault has something for
+            it to choose between. */}
+        {customers.length > 1 && (
+          <FacetSelect
+            name="Customer"
+            value={activeCustomer}
+            options={customerOptions}
+            onChange={setCustomer}
+            searchable={customers.length > 12}
+            searchPlaceholder="Search customers…"
+          />
+        )}
+        {categories.length > 1 && (
+          <FacetSelect
+            name="Category"
+            value={category === "all" ? "" : category}
+            options={categoryOptions}
+            onChange={(next) => onCategoryChange((next || "all") as CategoryFilter)}
+          />
+        )}
+        {inactiveCount > 0 && (
+          <FacetSelect
+            name="Status"
+            value={chosenStatus}
+            options={statusOptions}
+            onChange={(next) => onStatusChange(statusFilterFor(next))}
+          />
+        )}
+
+        {/* Always rendered, filtering or not. It is the one authoritative
+            count -- the per-option counts exist to choose by, this one to
+            check against -- and a line that comes and goes would move
+            every row below it each time you typed. */}
+        <div className="navigator-summary">
+          <span className="navigator-count" aria-live="polite">
+            {filtering ? (
+              <>
+                <strong>{filtered.length.toLocaleString()}</strong> of {sorted.length.toLocaleString()} specs
+              </>
+            ) : (
+              <>
+                <strong>{sorted.length.toLocaleString()}</strong> specs
+              </>
+            )}
+          </span>
+          {filtering && (
+            <button type="button" className="navigator-clear" onClick={clearFilters}>
+              Clear
+            </button>
+          )}
         </div>
-      )}
-      {(query.trim() !== "" || !showActive || !showInactive || category !== "all" || activeCustomer) && (
-        <div className="sidebar-search-count">
-          {filtered.length} of {sorted.length}
-        </div>
-      )}
+      </div>
+
       <button className="new-spec-button" onClick={onNewSpec}>
-        + New Spec
+        <span aria-hidden="true">+</span> New Spec
       </button>
       <div className="sidebar-list" ref={scrollRef}>
         <div style={{ position: "relative", height: virtualizer.getTotalSize(), width: "100%" }}>
